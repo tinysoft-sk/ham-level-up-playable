@@ -3275,7 +3275,12 @@ function buildAd(network){
 'if(!C.starSteps||C.starSteps.length<2){var _n=C.starSteps&&C.starSteps[0]||5;C.starSteps=[];for(var _i=0;_i<=_n;_i++)C.starSteps.push(_i);}\n'+
 'var totalTaps=C.starSteps.length-1;\n'+
 '// AppLovin Playable Analytics: no-op where the SDK is absent (Unity, Facebook, Google, Mintegral, preview)\n'+
-'function trackAL(n){if(typeof window.ALPlayableAnalytics!=="undefined"){try{window.ALPlayableAnalytics.trackEvent(n);}catch(e){}}}\n'+
+'function _alSend(n){if(typeof window.ALPlayableAnalytics!=="undefined"){try{window.ALPlayableAnalytics.trackEvent(n);}catch(e){}}}\n'+
+'// AppLovin rejects funnel events sent less than 1 s apart (review, 2. 12. 2026): every event but CTA_CLICKED\n'+
+'// waits until 1.1 s after the previous one (margin over the 1 s); CTA_CLICKED is the player\'s own tap and goes out at once.\n'+
+'var _alQ=[],_alLast=-1e9,_alT=null;\n'+
+'function _alPump(){if(_alT||!_alQ.length)return;var w=_alLast+1100-Date.now();if(w>0){_alT=setTimeout(function(){_alT=null;_alPump();},w);return;}_alLast=Date.now();_alSend(_alQ.shift());_alPump();}\n'+
+'function trackAL(n){if(n==="CTA_CLICKED"){_alSend(n);return;}_alQ.push(n);_alPump();}\n'+
 'var _alStarted=false,_alSolved=false,_alEnd=false,_alPass={};\n'+
 'function alStart(){if(_alStarted)return;_alStarted=true;trackAL("CHALLENGE_STARTED");}\n'+
 'function alSolved(){if(_alSolved)return;_alSolved=true;trackAL("CHALLENGE_SOLVED");}\n'+
@@ -3442,7 +3447,8 @@ function buildAd(network){
 '  var prev=C.starSteps[tapCount];\n'+
 '  tapCount++;\n'+
 '  // progress beats by share of taps; the last tap is the reveal (CHALLENGE_SOLVED), not a beat\n'+
-'  if(tapCount<totalTaps){[25,50,75].forEach(function(p){if(tapCount*100>=p*totalTaps&&!_alPass[p]){_alPass[p]=1;trackAL("CHALLENGE_PASS_"+p);}});}\n'+
+'  // one milestone per tap: the highest share reached (2 taps: tap 1 = PASS_50 only, never 25 and 50 together)\n'+
+'  if(tapCount<totalTaps){var _pm=0;[25,50,75].forEach(function(p){if(tapCount*100>=p*totalTaps&&!_alPass[p]){_alPass[p]=1;_pm=p;}});if(_pm)trackAL("CHALLENGE_PASS_"+_pm);}\n'+
 '  var next=C.starSteps[tapCount];\n'+
 '  var fillCount=next-prev;\n'+
 '  for(var _i=prev;_i<next;_i++){\n'+
